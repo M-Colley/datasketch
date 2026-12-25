@@ -1,3 +1,4 @@
+import binascii
 import logging
 import struct
 from collections import Counter, deque
@@ -183,7 +184,11 @@ class MinHashLSHEnsemble:
 
     def _get_storage_config(self, basename, base_config, partition, r):
         config = dict(base_config)
-        config["basename"] = b"-".join([basename, struct.pack(">H", partition), struct.pack(">H", r)])
+        if base_config["type"] == "cassandra":
+            # The basename becomes part of table names, which allow only letters, digits and underscores
+            config["basename"] = binascii.hexlify(struct.pack(">HH", partition, r) + basename)
+        else:
+            config["basename"] = b"-".join([basename, struct.pack(">H", partition), struct.pack(">H", r)])
         return config
 
     def index(self, entries: Iterable[tuple[Hashable, MinHash, int]]) -> None:

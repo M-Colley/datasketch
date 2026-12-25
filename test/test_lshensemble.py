@@ -1,4 +1,5 @@
 import pickle
+import re
 import unittest
 from unittest.mock import patch
 
@@ -223,6 +224,17 @@ def test_query_rejects_nonpositive_sizes(size, populated):
 
     with pytest.raises(ValueError, match="Query size must be positive"):
         list(lsh.query(minhash, size))
+
+
+def test_cassandra_basenames_are_unique_and_valid_in_table_names():
+    config = {"type": "cassandra", "cassandra": {}}
+    with patch("datasketch.lshensemble.MinHashLSH") as lsh:
+        for basename in (b"sets_1", b"sets_2"):
+            MinHashLSHEnsemble(num_part=3, storage_config={**config, "basename": basename})
+    names = [call.kwargs["storage_config"]["basename"] for call in lsh.call_args_list]
+    # No underscores: CassandraClient drops the text between the first two of them.
+    assert all(re.fullmatch(rb"[a-z0-9]+", name) for name in names)
+    assert len(set(names)) == len(names)
 
 
 if __name__ == "__main__":
